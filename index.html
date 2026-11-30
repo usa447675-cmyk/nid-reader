@@ -54,7 +54,6 @@ button{font:inherit;cursor:pointer}
         <option value="gemini:gemini-3.8-flash">Google AI Studio — Gemini 3.8 Flash (সবচেয়ে ফাস্ট)</option>
         <option value="gemini:gemini-flash-latest">Google AI Studio — Gemini Flash (সবসময় নতুনটা)</option>
         <option value="gemini:gemini-3.6-flash">Google AI Studio — Gemini 3.6 Flash</option>
-        <option value="gemini:gemini-2.5-flash">Google AI Studio — Gemini 2.5 Flash</option>
         <option value="claude">Claude</option>
       </select>
       <input type="password" id="key" placeholder="API Key বসান (একবারই লাগবে)">
@@ -121,7 +120,7 @@ async function callGemini(key,model,images,prompt,think=true,onPart){
   const gc={responseMimeType:"application/json",temperature:0,maxOutputTokens:1000};
   if(think)gc.thinkingConfig=/2\.5/.test(model)?{thinkingBudget:0}:{thinkingLevel:"minimal"};
   const ctrl=new AbortController();
-  let tm=setTimeout(()=>ctrl.abort(),8000);
+  let tm=setTimeout(()=>ctrl.abort(),30000);
   let r,text="";
   try{
     r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":streamGenerateContent?alt=sse&key="+encodeURIComponent(key),{
@@ -137,7 +136,7 @@ async function callGemini(key,model,images,prompt,think=true,onPart){
     const rd=r.body.getReader(),dec=new TextDecoder();let buf="",first=true;
     for(;;){
       const {done,value}=await rd.read();if(done)break;
-      if(first){first=false;clearTimeout(tm);tm=setTimeout(()=>ctrl.abort(),20000)}
+      if(first){first=false;clearTimeout(tm);tm=setTimeout(()=>ctrl.abort(),30000)}
       buf+=dec.decode(value,{stream:true});
       let i;
       while((i=buf.indexOf("\n"))>=0){
@@ -151,7 +150,7 @@ async function callGemini(key,model,images,prompt,think=true,onPart){
       if(onPart)onPart(text);
     }
   }catch(e){
-    if(e.name==="AbortError"){const er=new Error("উত্তর আসতে দেরি হচ্ছে");er.status=503;throw er}
+    if(e.name==="AbortError"){const er=new Error("উত্তর আসতে দেরি হচ্ছে, নেট চেক করে আবার চেষ্টা করুন");er.status=408;throw er}
     throw e;
   }finally{clearTimeout(tm)}
   return text;
@@ -169,16 +168,16 @@ async function callClaude(key,images,prompt){
 }
 async function geminiTry(key,images,prompt,say,onPart){
   const chosen=$("provider").value.split(":")[1];
-  const list=[chosen,"gemini-3.8-flash","gemini-flash-latest","gemini-3.6-flash","gemini-2.5-flash"].filter((m,i,a)=>a.indexOf(m)===i);
-  let last,cur="",t0=Date.now();
+  const list=[chosen,"gemini-3.8-flash","gemini-flash-latest","gemini-3.6-flash"].filter((m,i,a)=>a.indexOf(m)===i);
+  let last,firstErr,cur="",t0=Date.now();
   const iv=setInterval(()=>say("পড়া হচ্ছে... ("+cur+") "+Math.round((Date.now()-t0)/1000)+" সেকেন্ড"),1000);
   try{
     for(const m of list){
       cur=m;t0=Date.now();
       try{return await callGemini(key,m,images,prompt,true,onPart)}
-      catch(e){last=e;if(![404,429,503].includes(e.status))throw e}
+      catch(e){last=e;if(!firstErr)firstErr=e;if(![404,429,503].includes(e.status))throw e}
     }
-    throw last;
+    throw firstErr||last;
   }finally{clearInterval(iv)}
 }
 
@@ -227,10 +226,10 @@ function makeSection(key,cfg){
       try{
         say("ছবি JPG-তে কনভার্ট হচ্ছে...");
         const bmp=await decode(f);
-        const sc=Math.min(1,900/Math.max(bmp.width,bmp.height));
+        const sc=Math.min(1,1280/Math.max(bmp.width,bmp.height));
         const c=document.createElement("canvas");c.width=Math.round(bmp.width*sc);c.height=Math.round(bmp.height*sc);
         c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);
-        const url=c.toDataURL("image/jpeg",.75);
+        const url=c.toDataURL("image/jpeg",.8);
         images.push({mime:"image/jpeg",data:url.split(",")[1]});
         const t=document.createElement("img");t.src=url;q(".thumbs").appendChild(t);
         q(".go").disabled=false;
