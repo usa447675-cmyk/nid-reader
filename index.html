@@ -6,14 +6,14 @@
 <title>এনআইডি রিডার</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#f3f5f9;--card:#fff;--ink:#14213d;--mute:#667085;--line:#d9dfea;--brand:#0b2a6b;--ok:#0a7a45;--warn:#b42318}
+:root{--bg:#fff;--card:#fff;--ink:#2b0a0d;--mute:#8a5a5e;--line:#f1c9cc;--brand:#d90429;--ok:#8d021f;--warn:#b00020}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans Bengali",system-ui,sans-serif;line-height:1.5}
+body{margin:0;border-top:6px solid var(--brand);background:var(--bg);color:var(--ink);font-family:"Noto Sans Bengali",system-ui,sans-serif;line-height:1.5}
 .wrap{max-width:720px;margin:0 auto;padding:16px}
-h1{font-size:1.3rem;margin:8px 0 14px}
+h1{font-size:1.3rem;margin:8px 0 14px;color:var(--brand)}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
-.drop{border:2px dashed var(--brand);border-radius:10px;padding:26px 12px;text-align:center;cursor:pointer;background:#f8faff}
-.drop.over{background:#e6edff}
+.drop{border:2px dashed var(--brand);border-radius:10px;padding:26px 12px;text-align:center;cursor:pointer;background:#fff5f5}
+.drop.over{background:#ffe0e3}
 .drop b{display:block;font-size:1.05rem;color:var(--brand)}
 .drop span{color:var(--mute);font-size:.9rem}
 #thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
@@ -27,14 +27,18 @@ button{font:inherit;cursor:pointer}
 #status{margin-top:10px;font-size:.92rem;color:var(--mute)}
 #status.err{color:var(--warn)}
 .field{display:flex;align-items:stretch;border:1px solid var(--line);border-radius:8px;margin-bottom:8px;background:#fff;overflow:hidden}
-.field .lab{flex:0 0 112px;background:#eef2fa;padding:10px;font-size:.82rem;color:var(--mute);display:flex;align-items:center}
-.field .val{flex:1;padding:10px 12px;font-size:1.05rem;font-weight:600;cursor:grab;word-break:break-word;user-select:all;border:0;background:#fff;text-align:left}
+.field .lab{flex:0 0 112px;background:#fdecee;padding:10px;font-size:.82rem;color:var(--mute);display:flex;align-items:center}
+.field .val{flex:1;padding:10px 12px;font-size:1.05rem;font-weight:600;cursor:grab;word-break:break-word;user-select:all;background:#fff}
 .field .val:active{cursor:grabbing}
 .field .cp{flex:0 0 76px;border:0;border-left:1px solid var(--line);background:var(--brand);color:#fff;font-weight:700}
 .field.done .cp{background:var(--ok)}
-.field.empty .val{color:#aab2c3;font-weight:400}
+.field.empty .val{color:#d4a5aa;font-weight:400;cursor:default}
+.field.empty .cp{background:#e8b4b9;cursor:default}
 .all{background:#fff;color:var(--brand);border:2px solid var(--brand);border-radius:8px;padding:10px;font-weight:700;width:100%}
 .note{font-size:.8rem;color:var(--mute);margin-top:12px}
+.credit{text-align:center;margin:22px 0 10px;padding:14px;border-radius:12px;background:linear-gradient(135deg,#d90429,#8d021f);color:#fff;box-shadow:0 4px 14px rgba(217,4,41,.28)}
+.credit small{display:block;font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;opacity:.8}
+.credit b{display:block;font-size:1.25rem;letter-spacing:.12em;margin-top:2px}
 </style>
 </head>
 <body>
@@ -44,10 +48,9 @@ button{font:inherit;cursor:pointer}
   <div class="panel">
     <div class="row" style="margin-top:0">
       <select id="provider">
+        <option value="gemini:gemini-3.8-flash">Google AI Studio — Gemini 3.8 Flash (সবচেয়ে ফাস্ট)</option>
         <option value="gemini:gemini-flash-latest">Google AI Studio — Gemini Flash (সবসময় নতুনটা)</option>
-        <option value="gemini:gemini-3.8-flash">Google AI Studio — Gemini 3.8 Flash</option>
         <option value="gemini:gemini-3.6-flash">Google AI Studio — Gemini 3.6 Flash</option>
-        <option value="gemini:gemini-2.5-flash">Google AI Studio — Gemini 2.5 Flash</option>
         <option value="claude">Claude</option>
       </select>
       <input type="password" id="key" placeholder="API Key বসান (একবারই লাগবে)">
@@ -74,6 +77,8 @@ button{font:inherit;cursor:pointer}
     <button class="all" id="copyAll">সব তথ্য একসাথে কপি</button>
     <div class="note">বাটনে চাপ দিলে কপি হবে। অথবা লেখাটা ধরে টেনে অন্য ট্যাবের ঘরে ছেড়ে দিন।</div>
   </div>
+
+  <div class="credit"><small>Created by</small><b>MAHASI_ABC</b></div>
 </div>
 
 <script>
@@ -83,14 +88,24 @@ const FIELDS=[
   ["mother","মাতার নাম"],["address","ঠিকানা"],["blood","রক্তের গ্রুপ"]
 ];
 const $=id=>document.getElementById(id);
-let images=[]; // {mime,data}
+let images=[],autoT;
+
+const bn2en=s=>String(s||"").replace(/[০-৯]/g,d=>"০১২৩৪৫৬৭৮৯".indexOf(d));
+const fixDate=s=>bn2en(s).trim().replace(/[.\-\s]+/g,"/").replace(/\/+$/,"");
+const fixGender=s=>{const t=String(s||"").trim().toLowerCase();
+  if(/^(male|m|পুরুষ|ছেলে)$/.test(t))return "পুরুষ";
+  if(/^(female|f|নারী|মেয়ে)$/.test(t))return "নারী";
+  if(/তৃতীয়|third|other|hijra|হিজড়া/.test(t))return "তৃতীয় লিঙ্গ";
+  return String(s||"").trim()};
+const fix=d=>{d.nid=bn2en(d.nid).replace(/\D/g,"");d.dob=fixDate(d.dob);d.gender=fixGender(d.gender);return d};
 
 const fam=()=>$("provider").value.split(":")[0];
-$("provider").value=localStorage.getItem("nid_provider")||"gemini:gemini-flash-latest";
-if(!$("provider").value)$("provider").value="gemini:gemini-flash-latest";
+$("provider").value=localStorage.getItem("nid_provider2")||"gemini:gemini-3.8-flash";
+if(!$("provider").value)$("provider").value="gemini:gemini-3.8-flash";
 $("key").value=localStorage.getItem("nid_key_"+fam())||"";
-$("provider").onchange=()=>{localStorage.setItem("nid_provider",$("provider").value);$("key").value=localStorage.getItem("nid_key_"+fam())||""};
+$("provider").onchange=()=>{localStorage.setItem("nid_provider2",$("provider").value);$("key").value=localStorage.getItem("nid_key_"+fam())||""};
 $("key").oninput=()=>localStorage.setItem("nid_key_"+fam(),$("key").value.trim());
+fetch("https://generativelanguage.googleapis.com/",{mode:"no-cors"}).catch(()=>{});
 
 const drop=$("drop");
 drop.onclick=()=>$("file").click();
@@ -123,35 +138,61 @@ async function addFiles(list){
   for(const f of [...list]){
     if(f.type&&!f.type.startsWith("image/")&&!/\.(heic|heif)$/i.test(f.name))continue;
     try{
-      setStatus("ছবি JPG-তে কনভার্ট হচ্ছে...");
+      setStatus("ছবি নেওয়া হচ্ছে...");
       const bmp=await decode(f);
-      const max=1600,sc=Math.min(1,max/Math.max(bmp.width,bmp.height));
+      const sc=Math.min(1,1280/Math.max(bmp.width,bmp.height));
       const c=document.createElement("canvas");c.width=Math.round(bmp.width*sc);c.height=Math.round(bmp.height*sc);
       c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);
-      const url=c.toDataURL("image/jpeg",.9);
+      const url=c.toDataURL("image/jpeg",.8);
       images.push({mime:"image/jpeg",data:url.split(",")[1]});
       const t=document.createElement("img");t.src=url;$("thumbs").appendChild(t);
       $("go").disabled=false;
-      setStatus(images.length+" টা ছবি নেওয়া হয়েছে (JPG)।");
+      setStatus(images.length+" টা ছবি নেওয়া হয়েছে।");
     }catch(e){setStatus("ছবিটা কনভার্ট করা যায়নি: "+e.message,1)}
   }
+  clearTimeout(autoT);
+  autoT=setTimeout(()=>{if(images.length&&!$("go").disabled)$("go").click()},600);
 }
 
-$("clr").onclick=()=>{images=[];$("thumbs").innerHTML="";$("go").disabled=true;$("out").hidden=true;setStatus("")};
+$("clr").onclick=()=>{clearTimeout(autoT);images=[];$("thumbs").innerHTML="";$("go").disabled=true;$("out").hidden=true;setStatus("")};
 
-const PROMPT=`This is a Bangladesh National ID card (one or both sides). Read it and return ONLY a JSON object, no markdown, with these keys:
-nameBn (full name in Bangla exactly as printed), nameEn (full name in English exactly as printed), nid (NID number, digits only, English digits), dob (date of birth as DD/MM/YYYY with English digits), gender (one of: পুরুষ, নারী, তৃতীয় লিঙ্গ, if shown or clearly inferable from the card text, else empty), father (father's name in Bangla), mother (mother's name in Bangla), address (address as printed), blood (blood group if printed).
-Use an empty string for anything not visible. Do not guess unreadable characters.`;
+const PROMPT=`Bangladesh NID card (one or both sides). Return ONLY JSON with keys: nameBn (Bangla name as printed), nameEn (English name as printed), nid (digits only, English digits), dob (DD/MM/YYYY, English digits), gender (পুরুষ / নারী / তৃতীয় লিঙ্গ, else empty), father (Bangla), mother (Bangla), address (as printed), blood (if printed). Empty string if not visible. Do not guess unreadable characters.`;
 
-async function callGemini(key,model){
+async function callGemini(key,model,think=true,onPart){
   const parts=[{text:PROMPT},...images.map(i=>({inline_data:{mime_type:i.mime,data:i.data}}))];
-  const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent?key="+encodeURIComponent(key),{
-    method:"POST",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({contents:[{parts}],generationConfig:{responseMimeType:"application/json",temperature:0}})
-  });
-  const j=await r.json();
-  if(!r.ok){const er=new Error(j.error?.message||"Gemini error");er.status=r.status;throw er}
-  return j.candidates[0].content.parts.map(p=>p.text||"").join("");
+  const gc={responseMimeType:"application/json",temperature:0,maxOutputTokens:1000};
+  if(think)gc.thinkingConfig={thinkingLevel:"minimal"};
+  const ctrl=new AbortController();
+  let tm=setTimeout(()=>ctrl.abort(),30000),text="";
+  try{
+    const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":streamGenerateContent?alt=sse&key="+encodeURIComponent(key),{
+      method:"POST",headers:{"Content-Type":"application/json"},signal:ctrl.signal,
+      body:JSON.stringify({contents:[{parts}],generationConfig:gc})
+    });
+    if(!r.ok){
+      let j={};try{j=await r.json()}catch(_){}
+      const msg=j.error?.message||"Gemini error";
+      if(r.status===400&&think&&/think/i.test(msg))return callGemini(key,model,false,onPart);
+      const er=new Error(msg);er.status=r.status;throw er;
+    }
+    const rd=r.body.getReader(),dec=new TextDecoder();let buf="",first=true;
+    for(;;){
+      const {done,value}=await rd.read();if(done)break;
+      if(first){first=false;clearTimeout(tm);tm=setTimeout(()=>ctrl.abort(),30000)}
+      buf+=dec.decode(value,{stream:true});
+      let i;
+      while((i=buf.indexOf("\n"))>=0){
+        const line=buf.slice(0,i).trim();buf=buf.slice(i+1);
+        if(!line.startsWith("data:"))continue;
+        try{const j=JSON.parse(line.slice(5));text+=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||"").join("")}catch(_){}
+      }
+      if(onPart)onPart(text);
+    }
+  }catch(e){
+    if(e.name==="AbortError"){const er=new Error("উত্তর আসতে দেরি হচ্ছে, নেট চেক করে আবার চেষ্টা করুন");er.status=408;throw er}
+    throw e;
+  }finally{clearTimeout(tm)}
+  return text;
 }
 async function callClaude(key){
   const content=[...images.map(i=>({type:"image",source:{type:"base64",media_type:i.mime,data:i.data}})),{type:"text",text:PROMPT}];
@@ -164,38 +205,44 @@ async function callClaude(key){
   if(!r.ok)throw new Error(j.error?.message||"Claude error");
   return j.content.map(p=>p.text||"").join("");
 }
-
-async function geminiTry(key){
+async function geminiTry(key,onPart){
   const chosen=$("provider").value.split(":")[1];
-  const list=[chosen,"gemini-flash-latest","gemini-3.8-flash","gemini-3.6-flash","gemini-2.5-flash"].filter((m,i,a)=>a.indexOf(m)===i);
-  let last;
-  for(const m of list){
-    try{setStatus("পড়া হচ্ছে... ("+m+")");return await callGemini(key,m)}
-    catch(e){last=e;if(![404,429,503].includes(e.status))throw e}
-  }
-  throw last;
+  const list=[chosen,"gemini-3.8-flash","gemini-flash-latest","gemini-3.6-flash"].filter((m,i,a)=>a.indexOf(m)===i);
+  let last,firstErr,cur="",t0=Date.now();
+  const iv=setInterval(()=>setStatus("পড়া হচ্ছে... ("+cur+") "+Math.round((Date.now()-t0)/1000)+" সেকেন্ড"),1000);
+  try{
+    for(const m of list){
+      cur=m;t0=Date.now();
+      try{return await callGemini(key,m,true,onPart)}
+      catch(e){last=e;if(!firstErr)firstErr=e;if(![404,429,503].includes(e.status))throw e}
+    }
+    throw firstErr||last;
+  }finally{clearInterval(iv)}
 }
-const bn2en=s=>String(s||"").replace(/[০-৯]/g,d=>"০১২৩৪৫৬৭৮৯".indexOf(d));
+
+const part=t=>{const o={};
+  for(const m of t.matchAll(/"(\w+)"\s*:\s*"((?:[^"\\]|\\.)*)"/g)){try{o[m[1]]=JSON.parse('"'+m[2]+'"')}catch(_){}}
+  if(Object.keys(o).length)render(fix(o),true)};
 
 $("go").onclick=async()=>{
   const key=$("key").value.trim();
   if(!key){setStatus("আগে API Key বসান।",1);return}
   $("go").disabled=true;setStatus("পড়া হচ্ছে...");
   try{
-    const txt=fam()==="gemini"?await geminiTry(key):await callClaude(key);
-    const d=JSON.parse(txt.replace(/```json|```/g,"").trim());
-    d.nid=bn2en(d.nid).replace(/\D/g,"");
-    d.dob=bn2en(d.dob);
-    render(d);setStatus("হয়ে গেছে। ভুল আছে কিনা একবার মিলিয়ে নিন।");
+    const txt=fam()==="gemini"?await geminiTry(key,part):await callClaude(key);
+    const d=fix(JSON.parse(txt.replace(/```json|```/g,"").trim()));
+    render(d);
+    const bad=d.nid&&![10,13,17].includes(d.nid.length);
+    setStatus(bad?"এনআইডি নম্বরের অঙ্ক ঠিক নেই ("+d.nid.length+" অঙ্ক), কার্ডের সাথে মিলিয়ে নিন।":"হয়ে গেছে। ভুল আছে কিনা একবার মিলিয়ে নিন।",bad);
   }catch(e){setStatus("সমস্যা: "+e.message,1)}
   $("go").disabled=false;
 };
 function setStatus(m,err){$("status").textContent=m;$("status").className=err?"err":""}
 
-function render(d){
+function render(d,partial){
   const box=$("fields");box.innerHTML="";
   FIELDS.forEach(([k,label])=>{
-    const v=(d[k]||"").trim();
+    const v=String(d[k]||"").trim();
     const f=document.createElement("div");f.className="field"+(v?"":" empty");
     const l=document.createElement("div");l.className="lab";l.textContent=label;
     const val=document.createElement("div");val.className="val";val.textContent=v||"পাওয়া যায়নি";
@@ -212,7 +259,7 @@ function render(d){
     copy(t,null,$("copyAll"),"সব তথ্য একসাথে কপি");
   };
   $("out").hidden=false;
-  $("out").scrollIntoView({behavior:"smooth"});
+  if(!partial)$("out").scrollIntoView({behavior:"smooth"});
 }
 async function copy(text,row,btn,orig){
   try{await navigator.clipboard.writeText(text)}catch(e){
